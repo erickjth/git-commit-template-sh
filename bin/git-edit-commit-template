@@ -1,0 +1,50 @@
+#!/usr/bin/env sh
+#
+# git-edit-commit-template
+#
+# Create or edit a per-repo commit message template stored at
+# <git-dir>/commit_msg_template.txt and register it via
+# `git config --local commit.template`.
+
+set -eu
+
+die() {
+    printf 'git-edit-commit-template: %s\n' "$1" >&2
+    exit 1
+}
+
+command -v git >/dev/null 2>&1 || die "git is not installed or not on PATH"
+
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    || die "not inside a git working tree"
+
+git_dir=$(git rev-parse --git-dir) \
+    || die "could not resolve git directory"
+
+template_path="$git_dir/commit_msg_template.txt"
+editor=${EDITOR:-nano}
+
+if [ -f "$template_path" ]; then
+    printf -- '----- current template (%s) -----\n' "$template_path"
+    cat -- "$template_path"
+    printf -- '----- end of template -----\n'
+    printf 'Edit this template? [Y/n] '
+    read -r answer || answer=""
+    case "$answer" in
+        [Nn]|[Nn][Oo])
+            printf 'Aborted; template left unchanged.\n'
+            exit 0
+            ;;
+    esac
+else
+    printf 'No template found; creating %s\n' "$template_path"
+    : > "$template_path"
+fi
+
+"$editor" "$template_path" \
+    || die "editor '$editor' exited with a non-zero status"
+
+git config --local commit.template "$template_path" \
+    || die "failed to set git config commit.template"
+
+printf 'Saved template and configured commit.template = %s\n' "$template_path"
